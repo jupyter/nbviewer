@@ -1,8 +1,12 @@
 # encoding: utf-8
 import os
+from unittest import IsolatedAsyncioTestCase
 from unittest import TestCase
+from unittest.mock import AsyncMock
+from unittest.mock import MagicMock
 
 from ....utils import transform_ipynb_uri
+from ..handlers import GitHubBlobHandler
 from ..handlers import uri_rewrites
 
 uri_rewrite_list = uri_rewrites()
@@ -69,3 +73,20 @@ class TestRewrite(TestCase):
         uri = "https://example.com/user/reopname/tree/deadbeef/a mřížka.ipynb"
         rewrite = "/github/user/reopname/tree/deadbeef/a mřížka.ipynb"
         self.assert_rewrite_ghe(uri, rewrite)
+
+
+class TestGitHubBlobPath(IsolatedAsyncioTestCase):
+    async def test_preserves_decoded_path(self):
+        handler = MagicMock(spec=GitHubBlobHandler)
+        handler.github_url = "https://github.com/"
+        client = handler.github_client
+        client.get_tree = AsyncMock()
+        client.extract_tree_entry.return_value = {"type": "blob"}
+        path = "notes/A+B%20C.ipynb"
+
+        await GitHubBlobHandler.get_notebook_data(handler, "user", "repo", "main", path)
+
+        client.get_tree.assert_awaited_once_with("user", "repo", path=path, ref="main")
+        client.extract_tree_entry.assert_called_once_with(
+            path=path, tree_response=client.get_tree.return_value
+        )

@@ -10,7 +10,6 @@ import os
 import re
 
 from tornado import web
-from tornado.escape import url_unescape
 
 from .. import _load_handler_from_location
 from ...utils import base64_decode
@@ -370,11 +369,9 @@ class GitHubBlobHandler(GithubClientMixin, RenderingHandler):
             user=user, repo=repo, ref=ref, path=quote(path), github_url=self.github_url
         )
         with self.catch_client_error():
-            tree = await self.github_client.get_tree(
-                user, repo, path=url_unescape(path), ref=ref
-            )
+            tree = await self.github_client.get_tree(user, repo, path=path, ref=ref)
             tree_entry = self.github_client.extract_tree_entry(
-                path=url_unescape(path), tree_response=tree
+                path=path, tree_response=tree
             )
 
         if tree_entry["type"] == "tree":
