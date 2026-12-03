@@ -14,12 +14,24 @@ from tornado.escape import url_unescape
 from .. import _load_handler_from_location
 from ...utils import quote
 from ...utils import response_text
+from ...utils import url_path_join
 from ..base import cached
 from ..base import RenderingHandler
 
 
 class URLHandler(RenderingHandler):
     """Renderer for /url or /urls"""
+
+    def _from_url_notebook(self):
+        referer = self.request.headers.get("Referer", "").partition("://")[2]
+        base = self.request.host + url_path_join(self.base_url, "/")
+        if not referer.startswith(base):
+            return False
+
+        route = referer[len(base) :].split("/", 3)
+        if len(route) == 4 and route[0] == "format" and route[1] in self.formats:
+            route = route[2:]
+        return len(route) > 1 and route[0] in ("url", "urls")
 
     async def get_notebook_data(self, secure, netloc, url):
         proto = "http" + secure
@@ -34,14 +46,10 @@ class URLHandler(RenderingHandler):
 
         if query:
             remote_url = remote_url + "?" + query
-        if not url.endswith(".ipynb"):
-            # this is how we handle relative links (files/ URLs) in notebooks
-            # if it's not a .ipynb URL and it is a link from a notebook,
-            # redirect to the original URL rather than trying to render it as a notebook
-            refer_url = self.request.headers.get("Referer", "").split("://")[-1]
-            if refer_url.startswith(self.request.host + "/url"):
-                self.redirect(remote_url)
-                return
+        if not url.endswith(".ipynb") and self._from_url_notebook():
+            # Relative links in a notebook refer to files on the original host.
+            self.redirect(remote_url)
+            return
 
         parse_result = urlparse(remote_url)
 
@@ -85,9 +93,9 @@ class URLHandler(RenderingHandler):
 
     @cached
     async def get(self, secure, netloc, url):
-        remote_url, public = await self.get_notebook_data(secure, netloc, url)
-
-        await self.deliver_notebook(remote_url, public)
+        notebook_data = await self.get_notebook_data(secure, netloc, url)
+        if notebook_data is not None:
+            await self.deliver_notebook(*notebook_data)
 
 
 def default_handlers(handlers=[], **handler_names):
