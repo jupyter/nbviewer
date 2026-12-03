@@ -81,7 +81,7 @@ class RawGitHubURLHandler(BaseHandler):
 
     def get(self, user, repo, path):
         new_url = "{format}/github/{user}/{repo}/blob/{path}".format(
-            format=self.format_prefix, user=user, repo=repo, path=path
+            format=self.format_prefix, user=user, repo=repo, path=quote(path)
         )
         self.log.info("Redirecting %s to %s", self.request.uri, new_url)
         self.redirect(self.from_base(new_url))
@@ -91,7 +91,9 @@ class GitHubRedirectHandler(GithubClientMixin, BaseHandler):
     """redirect github urls to /github/ API urls"""
 
     def get(self, url):
-        new_url = "{format}/github/{url}".format(format=self.format_prefix, url=url)
+        new_url = "{format}/github/{url}".format(
+            format=self.format_prefix, url=quote(url)
+        )
         self.log.info("Redirecting %s to %s", self.request.uri, new_url)
         self.redirect(self.from_base(new_url))
 
