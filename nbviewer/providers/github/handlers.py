@@ -16,6 +16,7 @@ from .. import _load_handler_from_location
 from ...utils import base64_decode
 from ...utils import quote
 from ...utils import response_text
+from ...utils import sorted_directory_entries
 from ...utils import url_path_join
 from ..base import AddSlashHandler
 from ..base import BaseHandler
@@ -272,7 +273,6 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
         breadcrumbs = [{"url": base_url, "name": repo}]
         breadcrumbs.extend(self.breadcrumbs(path, base_url))
 
-        entries = []
         dirs = []
         ipynbs = []
         others = []
@@ -303,10 +303,6 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
                 e["class"] = "fa-folder-close"
                 others.append(e)
 
-        entries.extend(dirs)
-        entries.extend(ipynbs)
-        entries.extend(others)
-
         # Enable a binder navbar icon if a binder base URL is configured
         executor_url = (
             self.BINDER_TMPL.format(
@@ -317,7 +313,7 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
         )
 
         html = self.render_treelist_template(
-            entries=entries,
+            entries=sorted_directory_entries(dirs, ipynbs, others),
             breadcrumbs=breadcrumbs,
             provider_url=provider_url,
             user=user,

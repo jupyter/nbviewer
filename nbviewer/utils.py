@@ -61,6 +61,16 @@ def clean_filename(fn):
     return re.sub("[^0-9a-zA-Z]+", "-", fn)
 
 
+def sorted_directory_entries(*groups):
+    """Sort names case-insensitively within each group in a directory listing."""
+
+    def name_key(entry):
+        name = entry["name"]
+        return name.casefold(), name
+
+    return [entry for group in groups for entry in sorted(group, key=name_key)]
+
+
 def url_path_join(*pieces):
     """Join components of url into a relative url
 

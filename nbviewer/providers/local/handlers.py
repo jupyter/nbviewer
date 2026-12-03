@@ -13,6 +13,7 @@ from tornado import iostream
 from tornado import web
 
 from .. import _load_handler_from_location
+from ...utils import sorted_directory_entries
 from ...utils import url_path_join
 from ..base import cached
 from ..base import RenderingHandler
@@ -230,7 +231,6 @@ class LocalFileHandler(RenderingHandler):
         str
             Rendered HTML
         """
-        entries = []
         dirs = []
         ipynbs = []
 
@@ -275,14 +275,8 @@ class LocalFileHandler(RenderingHandler):
                 entry["class"] = "fa fa-book"
                 ipynbs.append(entry)
 
-        dirs.sort(key=lambda e: e["name"])
-        ipynbs.sort(key=lambda e: e["name"])
-
-        entries.extend(dirs)
-        entries.extend(ipynbs)
-
         html = self.render_dirview_template(
-            entries=entries,
+            entries=sorted_directory_entries(dirs, ipynbs),
             breadcrumbs=self.breadcrumbs(path),
             title=url_path_join(path, "/"),
             **namespace,

@@ -9,6 +9,7 @@ from .. import _load_handler_from_location
 from ...utils import clean_filename
 from ...utils import quote
 from ...utils import response_text
+from ...utils import sorted_directory_entries
 from ...utils import url_path_join
 from ..base import BaseHandler
 from ..base import cached
@@ -151,7 +152,6 @@ class GistHandler(GistClientMixin, RenderingHandler):
         """
         user, gist_id, gist, and files are (most) of the values returned by parse_gist
         """
-        entries = []
         ipynbs = []
         others = []
 
@@ -179,9 +179,6 @@ class GistHandler(GistClientMixin, RenderingHandler):
                 e["class"] = "fa-share"
                 others.append(e)
 
-        entries.extend(ipynbs)
-        entries.extend(others)
-
         # Enable a binder navbar icon if a binder base URL is configured
         executor_url = (
             self.BINDER_TMPL.format(
@@ -199,7 +196,7 @@ class GistHandler(GistClientMixin, RenderingHandler):
         #     URL to execute the notebook document (e.g., Binder)
         html = self.render_template(
             "treelist.html",
-            entries=entries,
+            entries=sorted_directory_entries(ipynbs, others),
             tree_type="gist",
             tree_label="gists",
             user=user.rstrip("/"),

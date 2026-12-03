@@ -84,6 +84,21 @@ def test_transform_ipynb_uri():
         )
 
 
+def test_sorted_directory_entries():
+    directories = [{"name": name} for name in ("Tundra", "forest", "Forest")]
+    notebooks = [{"name": name} for name in ("Climate.ipynb", "algae.ipynb")]
+
+    entries = utils.sorted_directory_entries(directories, [], notebooks)
+
+    assert [entry["name"] for entry in entries] == [
+        "Forest",
+        "forest",
+        "Tundra",
+        "algae.ipynb",
+        "Climate.ipynb",
+    ]
+
+
 def test_quote():
     tests = [
         ("hi", "hi"),
