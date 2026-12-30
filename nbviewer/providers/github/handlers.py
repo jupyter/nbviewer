@@ -8,6 +8,7 @@ import json
 import mimetypes
 import os
 import re
+from urllib.parse import quote as url_quote
 
 from tornado import web
 from tornado.escape import url_unescape
@@ -141,6 +142,11 @@ class GitHubUserHandler(GithubClientMixin, BaseHandler):
         await self.cache_and_finish(html)
 
 
+def _quote_ref(ref):
+    # The tree and blob routes capture the ref as a single path segment.
+    return url_quote(ref, safe="")
+
+
 class GitHubRepoHandler(GithubClientMixin, BaseHandler):
     """redirect /github/user/repo to .../tree/master"""
 
@@ -149,7 +155,13 @@ class GitHubRepoHandler(GithubClientMixin, BaseHandler):
         default_branch = json.loads(response_text(response))["default_branch"]
 
         new_url = self.from_base(
-            "/", self.format_prefix, "github", user, repo, "tree", default_branch
+            "/",
+            self.format_prefix,
+            "github",
+            user,
+            repo,
+            "tree",
+            _quote_ref(default_branch),
         )
         self.log.info("Redirecting %s to %s", self.request.uri, new_url)
         self.redirect(new_url)
@@ -229,7 +241,7 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
 
         for nav_ref in branches + tags:
             nav_ref["url"] = "/github/{user}/{repo}/tree/{ref}/{path}".format(
-                ref=nav_ref["name"], user=user, repo=repo, path=path
+                ref=_quote_ref(nav_ref["name"]), user=user, repo=repo, path=quote(path)
             )
 
         if not isinstance(contents, list):
@@ -241,7 +253,11 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
             )
             self.redirect(
                 "{format}/github/{user}/{repo}/blob/{ref}/{path}".format(
-                    format=self.format_prefix, user=user, repo=repo, ref=ref, path=path
+                    format=self.format_prefix,
+                    user=user,
+                    repo=repo,
+                    ref=_quote_ref(ref),
+                    path=quote(path),
                 )
             )
             return
@@ -262,7 +278,7 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
         user, repo, *_more = example_file_path.split("/")
 
         base_url = "/github/{user}/{repo}/tree/{ref}".format(
-            user=user, repo=repo, ref=ref
+            user=user, repo=repo, ref=_quote_ref(ref)
         )
 
         provider_url = "{github_url}{user}/{repo}/tree/{ref}/{path}".format(
@@ -280,17 +296,13 @@ class GitHubTreeHandler(GithubClientMixin, BaseHandler):
             e = {}
             e["name"] = file["name"]
             if file["type"] == "dir":
-                e["url"] = "/github/{user}/{repo}/tree/{ref}/{path}".format(
-                    user=user, repo=repo, ref=ref, path=file["path"]
-                )
-                e["url"] = quote(e["url"])
+                e["url"] = f"{base_url}/{quote(file['path'])}"
                 e["class"] = "fa-folder-open"
                 dirs.append(e)
             elif file["name"].endswith(".ipynb"):
                 e["url"] = "/github/{user}/{repo}/blob/{ref}/{path}".format(
-                    user=user, repo=repo, ref=ref, path=file["path"]
+                    user=user, repo=repo, ref=_quote_ref(ref), path=quote(file["path"])
                 )
-                e["url"] = quote(e["url"])
                 e["class"] = "fa-book"
                 ipynbs.append(e)
             elif file["html_url"]:
@@ -379,7 +391,7 @@ class GitHubBlobHandler(GithubClientMixin, RenderingHandler):
 
         if tree_entry["type"] == "tree":
             tree_url = "/github/{user}/{repo}/tree/{ref}/{path}/".format(
-                user=user, repo=repo, ref=ref, path=quote(path)
+                user=user, repo=repo, ref=_quote_ref(ref), path=quote(path)
             )
             self.log.info(
                 "%s is a directory, redirecting to %s", self.request.path, tree_url
@@ -408,7 +420,7 @@ class GitHubBlobHandler(GithubClientMixin, RenderingHandler):
         if path.endswith(".ipynb"):
             dir_path = path.rsplit("/", 1)[0]
             base_url = "/github/{user}/{repo}/tree/{ref}".format(
-                user=user, repo=repo, ref=ref
+                user=user, repo=repo, ref=_quote_ref(ref)
             )
             breadcrumbs = [{"url": base_url, "name": repo}]
             breadcrumbs.extend(self.breadcrumbs(dir_path, base_url))
